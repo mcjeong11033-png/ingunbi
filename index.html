@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>인건비 정산</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --navy:#1F3864; --navy2:#2E4A7D; --blue:#3B6FB6; --bg:#F4F5F7;
+    --card:#fff; --line:#E3E6EB; --txt:#1B2330; --sub:#7A8499;
+    --good:#1E7E45; --bad:#C0392B; --labor:#FCE4D6; --accent:#E8F0FB;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  html,body{overflow-x:hidden;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","맑은 고딕","Malgun Gothic",sans-serif;
+    background:var(--bg); color:var(--txt); font-size:16px; line-height:1.4; padding-bottom:78px;}
+  .app{max-width:520px; margin:0 auto; width:100%;}
+  header{position:sticky; top:0; z-index:20; background:linear-gradient(135deg,var(--navy),var(--navy2));
+    color:#fff; padding:14px 16px 12px; box-shadow:0 2px 8px rgba(0,0,0,.12);}
+  header .ttl{font-size:18px; font-weight:800; letter-spacing:-.3px;}
+  header .sub{font-size:12px; opacity:.82; margin-top:2px;}
+  .hbar{display:flex; gap:8px; margin-top:10px;}
+  .hstat{flex:1; background:rgba(255,255,255,.13); border-radius:10px; padding:7px 9px;}
+  .hstat .k{font-size:10.5px; opacity:.8;}
+  .hstat .v{font-size:15px; font-weight:800; margin-top:1px;}
+  main{padding:14px 12px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px;
+    margin-bottom:12px; box-shadow:0 1px 3px rgba(20,30,50,.04);}
+  .card h2{font-size:14px; margin:0 0 10px; font-weight:800; color:var(--navy); letter-spacing:-.2px;}
+  label.fld{display:block; font-size:12px; color:var(--sub); font-weight:700; margin:0 0 5px 2px;}
+  input,select,textarea{font-family:inherit; font-size:16px; color:var(--txt);}
+  .inp,select.inp{width:100%; padding:12px 12px; border:1.5px solid var(--line); border-radius:11px;
+    background:#fff; outline:none; -webkit-appearance:none; appearance:none;}
+  .inp:focus{border-color:var(--blue);}
+  select.inp{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' fill='none' stroke='%237A8499' stroke-width='1.6'/></svg>");
+    background-repeat:no-repeat; background-position:right 12px center; padding-right:34px;}
+  .row2{display:flex; gap:8px;}
+  .row2>*{flex:1;}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:6px; border:none; cursor:pointer;
+    font-weight:800; font-size:15px; padding:13px 16px; border-radius:12px; background:var(--navy); color:#fff;
+    width:100%; transition:transform .05s;}
+  .btn:active{transform:scale(.985);}
+  .btn.sec{background:var(--accent); color:var(--navy);}
+  .btn.gray{background:#EDEFF3; color:#444;}
+  .btn.danger{background:#FCEBEA; color:var(--bad);}
+  .btn.sm{width:auto; font-size:13px; padding:8px 12px; border-radius:9px;}
+  .wlist{margin:2px 0 0;}
+  .wrow{display:flex; align-items:center; gap:10px; padding:9px 6px; border-bottom:1px solid var(--line);}
+  .wrow:last-child{border-bottom:none;}
+  .chk{width:26px; height:26px; flex:0 0 26px; border:2px solid #C5CBD6; border-radius:8px; background:#fff;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;}
+  .chk.on{background:var(--navy); border-color:var(--navy);}
+  .chk.on::after{content:"✓"; color:#fff; font-size:16px; font-weight:900;}
+  .wrow .nm{flex:1; min-width:0; font-weight:700; font-size:15px;}
+  .wrow .nm small{display:block; font-weight:600; color:var(--sub); font-size:11px;}
+  .wrow .rate{width:98px; flex:0 0 98px;}
+  .rate input{width:100%; text-align:right; padding:9px 10px; border:1.5px solid var(--line); border-radius:9px; font-weight:700;}
+  .wrow.off{opacity:.45;}
+  .ftbar{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px;
+    padding:11px 4px 2px;}
+  .ftbar .t1{font-size:12px; color:var(--sub); font-weight:700;}
+  .ftbar .t2{font-size:20px; font-weight:900; color:var(--navy);}
+  .muted{color:var(--sub); font-size:13px;}
+  .empty{text-align:center; color:var(--sub); padding:34px 10px; font-size:14px;}
+  .empty b{display:block; color:var(--txt); font-size:15px; margin-bottom:4px;}
+  .daycard{border:1px solid var(--line); border-radius:12px; padding:11px 12px; margin-bottom:9px; background:#fff;}
+  .daycard .dh{display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;}
+  .daycard .dh .d{font-weight:800; font-size:14px;}
+  .daycard .dh .badge{font-size:11px; font-weight:800; color:var(--navy); background:var(--accent);
+    padding:3px 8px; border-radius:20px;}
+  .daycard .ppl{font-size:13px; color:#3a4252;}
+  .daycard .ppl span{display:inline-block; background:#F1F3F7; border-radius:7px; padding:2px 7px; margin:2px 3px 0 0; font-weight:600;}
+  .daycard .dt{display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:7px; border-top:1px dashed var(--line);}
+  .daycard .dt .tot{font-weight:900; color:var(--navy); font-size:15px;}
+  .sitecard{border:1px solid var(--line); border-radius:12px; padding:13px; margin-bottom:10px; background:#fff;}
+  .sitecard .sn{font-size:16px; font-weight:900; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;}
+  .sitecard .sn .go{font-size:12px; color:var(--blue); font-weight:800;}
+  .ssum{display:flex; gap:7px;}
+  .ssum .b{flex:1; text-align:center; background:#F7F8FA; border-radius:9px; padding:7px 4px;}
+  .ssum .b .k{font-size:10.5px; color:var(--sub); font-weight:700;}
+  .ssum .b .v{font-size:14px; font-weight:900; margin-top:2px;}
+  .ssum .b.bad .v{color:var(--bad);} .ssum .b.good .v{color:var(--good);}
+  .brk{width:100%; border-collapse:collapse; font-size:13px; margin-top:4px;}
+  .brk th,.brk td{padding:8px 6px; border-bottom:1px solid var(--line); text-align:right;}
+  .brk th{color:var(--sub); font-size:11px; font-weight:800; background:#FAFBFC;}
+  .brk td.l,.brk th.l{text-align:left; font-weight:700;}
+  .brk tr.tot td{font-weight:900; color:var(--navy); border-top:2px solid var(--navy); border-bottom:none; background:#FAFBFE;}
+  .pill{display:inline-block; font-size:11px; font-weight:800; padding:3px 9px; border-radius:20px; background:var(--accent); color:var(--navy);}
+  .paylist{margin-top:8px;}
+  .payrow{display:flex; justify-content:space-between; align-items:center; padding:8px 4px; border-bottom:1px solid var(--line); font-size:13px;}
+  .payrow .x{color:var(--bad); font-weight:900; padding:2px 8px; cursor:pointer;}
+  .mgrow{display:flex; align-items:center; gap:8px; padding:8px 2px; border-bottom:1px solid var(--line);}
+  .mgrow .nm{flex:1; font-weight:700;}
+  .chiptog{font-size:11px; font-weight:800; padding:4px 9px; border-radius:20px; border:1.5px solid var(--line); background:#fff; color:var(--sub); cursor:pointer;}
+  .chiptog.on{background:#FDEEE6; border-color:#F0B591; color:#B5561F;}
+  .ic{color:var(--bad); font-weight:900; cursor:pointer; padding:4px 8px;}
+  nav{position:fixed; bottom:0; left:0; right:0; z-index:30; background:#fff; border-top:1px solid var(--line);
+    display:flex; max-width:560px; margin:0 auto; padding-bottom:env(safe-area-inset-bottom);}
+  nav button{flex:1; background:none; border:none; padding:9px 0 8px; cursor:pointer; color:var(--sub); font-weight:700; font-size:11px;}
+  nav button svg{display:block; margin:0 auto 3px; width:23px; height:23px; stroke:var(--sub); fill:none; stroke-width:1.9;}
+  nav button.on{color:var(--navy);}
+  nav button.on svg{stroke:var(--navy);}
+  .toast{position:fixed; bottom:90px; left:50%; transform:translateX(-50%); background:var(--navy); color:#fff;
+    padding:11px 20px; border-radius:24px; font-weight:800; font-size:14px; z-index:50; opacity:0; transition:opacity .25s;
+    box-shadow:0 6px 18px rgba(0,0,0,.25); white-space:nowrap;}
+  .toast.show{opacity:1;}
+  .seg{display:flex; background:#EDEFF3; border-radius:11px; padding:3px; gap:3px; margin-bottom:12px;}
+  .seg button{flex:1; border:none; background:none; padding:9px 4px; border-radius:9px; font-weight:800; font-size:13px; color:var(--sub); cursor:pointer;}
+  .seg button.on{background:#fff; color:var(--navy); box-shadow:0 1px 3px rgba(0,0,0,.08);}
+  .addbtn{font-size:13px; font-weight:800; color:var(--navy); background:var(--accent); border:none; padding:7px 12px; border-radius:9px; cursor:pointer;}
+  .topback{display:flex; align-items:center; gap:6px; font-weight:800; color:var(--navy); background:none; border:none; font-size:15px; padding:4px 0 12px; cursor:pointer;}
+  hr.sep{border:none; border-top:1px solid var(--line); margin:14px 0;}
+  @media print{
+    header,nav,.toast,.noprint{display:none!important;}
+    body{background:#fff; padding:0;} .card{box-shadow:none; border:1px solid #999;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="ttl">인건비 정산</div>
+    <div class="sub" id="hsub">현장별 일일 인건비 기록 · 정산</div>
+    <div class="hbar">
+      <div class="hstat"><div class="k">이번달 인건비</div><div class="v" id="hMonth">0원</div></div>
+      <div class="hstat"><div class="k">총 미지급 잔액</div><div class="v" id="hDue">0원</div></div>
+    </div>
+  </header>
+  <main id="main"></main>
+</div>
+
+<nav>
+  <button data-tab="entry" class="on" onclick="go('entry')">
+    <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>입력</button>
+  <button data-tab="records" onclick="go('records')">
+    <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>내역</button>
+  <button data-tab="settle" onclick="go('settle')">
+    <svg viewBox="0 0 24 24"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>정산</button>
+  <button data-tab="setup" onclick="go('setup')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>설정</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- storage ---------- */
+const KEY='ingunbi_db_v2';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function seed(){
+  const s=(n)=>({id:uid(),name:n});
+  const w=(n,r,d)=>({id:uid(),name:n,rate:r,deduct:!!d});
+  const db={
+    sites:[s('청량리'),s('의왕'),s('이천'),s('고창')],
+    workers:[],
+    entries:[], payments:[], settings:{lastSite:null}
+  };
+  db.settings.lastSite=db.sites[0].id;
+  return db;
+}
+let db;
+try{ db=JSON.parse(localStorage.getItem(KEY)); }catch(e){ db=null; }
+if(!db||!db.sites){ db=seed(); saveDB(); }
+function saveDB(){ localStorage.setItem(KEY,JSON.stringify(db)); }
+
+/* ---------- helpers ---------- */
+const fmt=n=>Math.round(n||0).toLocaleString('ko-KR');
+const won=n=>fmt(n)+'원';
+const siteName=id=>(db.sites.find(s=>s.id===id)||{}).name||'(삭제)';
+const worker=id=>db.workers.find(w=>w.id===id)||{name:'(삭제됨)',rate:0,deduct:false};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+const curMonth=()=>today().slice(0,7);
+const ddmm=iso=>{const[y,m,d]=iso.split('-');return `${m}.${d}`;};
+const dow=iso=>['일','월','화','수','목','금','토'][new Date(iso+'T00:00').getDay()];
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1600);}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ---------- header stats ---------- */
+function refreshHeader(){
+  const m=curMonth();
+  const mTot=db.entries.filter(e=>e.date.slice(0,7)===m).reduce((a,e)=>a+e.rate,0);
+  let due=0;
+  db.sites.forEach(s=>{
+    const g=db.entries.filter(e=>e.siteId===s.id).reduce((a,e)=>a+e.rate,0);
+    const p=db.payments.filter(x=>x.siteId===s.id).reduce((a,x)=>a+x.amount,0);
+    due+=(g-p);
+  });
+  document.getElementById('hMonth').textContent=won(mTot);
+  document.getElementById('hDue').textContent=won(due);
+}
+
+/* ---------- router ---------- */
+let TAB='entry';
+function go(t){TAB=t; document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t)); render();}
+function render(){
+  refreshHeader();
+  const m=document.getElementById('main');
+  if(TAB==='entry') m.innerHTML=viewEntry();
+  else if(TAB==='records') m.innerHTML=viewRecords();
+  else if(TAB==='settle') m.innerHTML=(settleSite?viewSettleDetail():viewSettle());
+  else m.innerHTML=viewSetup();
+  afterRender();
+}
+
+/* ======================================================= ENTRY */
+let entryCtx={date:today(),siteId:null};
+function viewEntry(){
+  if(!db.sites.length||!db.workers.length){
+    return `<div class="card"><div class="empty"><b>먼저 설정에서 현장과 인부를 등록하세요</b>설정 탭에서 현장·인부를 추가하면 여기서 매일 체크만 하면 돼요.</div>
+    <button class="btn" onclick="go('setup')">설정으로 가기</button></div>`;
+  }
+  if(!entryCtx.siteId) entryCtx.siteId=db.settings.lastSite||db.sites[0].id;
+  const ex={}; db.entries.filter(e=>e.date===entryCtx.date&&e.siteId===entryCtx.siteId).forEach(e=>ex[e.workerId]=e.rate);
+  const rows=db.workers.map(w=>{
+    const on=ex.hasOwnProperty(w.id); const rate=on?ex[w.id]:w.rate;
+    return `<div class="wrow ${on?'':'off'}" data-w="${w.id}">
+      <div class="chk ${on?'on':''}" onclick="togRow('${w.id}')"></div>
+      <div class="nm">${esc(w.name)}${w.deduct?'<small>3.3% 공제</small>':''}</div>
+      <div class="rate"><input type="number" inputmode="numeric" value="${rate}" oninput="entryTotal()" data-rate="${w.id}"></div>
+    </div>`;
+  }).join('');
+  const siteOpts=db.sites.map(s=>`<option value="${s.id}" ${s.id===entryCtx.siteId?'selected':''}>${esc(s.name)}</option>`).join('');
+  return `
+  <div class="card">
+    <div class="row2">
+      <div><label class="fld">날짜</label><input class="inp" type="date" id="eDate" value="${entryCtx.date}" onchange="setEntryDate(this.value)"></div>
+      <div><label class="fld">현장</label><select class="inp" id="eSite" onchange="setEntrySite(this.value)">${siteOpts}</select></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>들어온 인부 체크 <span class="muted" style="float:right;font-weight:700">${dow(entryCtx.date)}요일</span></h2>
+    <div class="wlist">${rows}</div>
+    <div class="ftbar">
+      <div><div class="t1" id="eCnt">0명</div><div class="t2" id="eTot">0원</div></div>
+      <button class="btn" style="width:auto;padding:13px 22px" onclick="saveDay()">저장</button>
+    </div>
+  </div>
+  <div class="muted" style="text-align:center;padding:2px 0 8px">이미 입력한 날짜·현장을 다시 고르면 수정돼요.</div>`;
+}
+function setEntryDate(v){entryCtx.date=v; render();}
+function setEntrySite(v){entryCtx.siteId=v; db.settings.lastSite=v; saveDB(); render();}
+function togRow(wid){
+  const row=document.querySelector(`.wrow[data-w="${wid}"]`);
+  const chk=row.querySelector('.chk'); const on=!chk.classList.contains('on');
+  chk.classList.toggle('on',on); row.classList.toggle('off',!on); entryTotal();
+}
+function entryTotal(){
+  let cnt=0,tot=0;
+  document.querySelectorAll('.wrow').forEach(r=>{
+    if(r.querySelector('.chk').classList.contains('on')){cnt++; tot+=parseInt(r.querySelector('input').value||0);}
+  });
+  const c=document.getElementById('eCnt'), t=document.getElementById('eTot');
+  if(c)c.textContent=cnt+'명'; if(t)t.textContent=won(tot);
+}
+function saveDay(){
+  db.entries=db.entries.filter(e=>!(e.date===entryCtx.date&&e.siteId===entryCtx.siteId));
+  let n=0;
+  document.querySelectorAll('.wrow').forEach(r=>{
+    if(r.querySelector('.chk').classList.contains('on')){
+      const wid=r.dataset.w; const rate=parseInt(r.querySelector('input').value||0);
+      db.entries.push({id:uid(),date:entryCtx.date,siteId:entryCtx.siteId,workerId:wid,rate});
+      n++;
+    }
+  });
+  saveDB(); refreshHeader();
+  toast(n?`${ddmm(entryCtx.date)} ${siteName(entryCtx.siteId)} · ${n}명 저장`:'그날 기록 비움');
+}
+
+/* ======================================================= RECORDS */
+let recFilter={site:'all',month:curMonth()};
+function viewRecords(){
+  const months=[...new Set(db.entries.map(e=>e.date.slice(0,7)))].sort().reverse();
+  if(!months.includes(recFilter.month)&&months.length) recFilter.month=months[0];
+  const monthOpts=['<option value="all">전체 기간</option>'].concat(months.map(m=>`<option value="${m}" ${m===recFilter.month?'selected':''}>${m.replace('-','년 ')+'월'}</option>`)).join('');
+  const siteOpts=['<option value="all">전체 현장</option>'].concat(db.sites.map(s=>`<option value="${s.id}" ${s.id===recFilter.site?'selected':''}>${esc(s.name)}</option>`)).join('');
+  let es=db.entries.slice();
+  if(recFilter.site!=='all') es=es.filter(e=>e.siteId===recFilter.site);
+  if(recFilter.month!=='all') es=es.filter(e=>e.date.slice(0,7)===recFilter.month);
+  // group by date+site
+  const groups={};
+  es.forEach(e=>{const k=e.date+'|'+e.siteId; (groups[k]=groups[k]||[]).push(e);});
+  const keys=Object.keys(groups).sort().reverse();
+  let total=es.reduce((a,e)=>a+e.rate,0);
+  let body;
+  if(!keys.length){ body=`<div class="empty"><b>기록이 없어요</b>입력 탭에서 오늘 들어온 인부를 체크해 저장하세요.</div>`; }
+  else body=keys.map(k=>{
+    const arr=groups[k]; const[date,sid]=k.split('|');
+    const tot=arr.reduce((a,e)=>a+e.rate,0);
+    const chips=arr.map(e=>`<span>${esc(worker(e.workerId).name)} ${fmt(e.rate/10000)}만</span>`).join('');
+    return `<div class="daycard">
+      <div class="dh"><div class="d">${ddmm(date)} <span class="muted">(${dow(date)})</span></div><div class="badge">${esc(siteName(sid))}</div></div>
+      <div class="ppl">${chips}</div>
+      <div class="dt"><div class="muted">${arr.length}명</div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <div class="tot">${won(tot)}</div>
+          <span class="ic" onclick="editDay('${date}','${sid}')">수정</span>
+          <span class="ic" onclick="delDay('${date}','${sid}')">삭제</span>
+        </div></div>
+    </div>`;
+  }).join('');
+  return `
+  <div class="card">
+    <div class="row2">
+      <select class="inp" onchange="recFilter.month=this.value;render()">${monthOpts}</select>
+      <select class="inp" onchange="recFilter.site=this.value;render()">${siteOpts}</select>
+    </div>
+    <div class="ftbar"><div class="t1">합계 (${es.length}건)</div><div class="t2">${won(total)}</div></div>
+  </div>
+  ${body}`;
+}
+function editDay(date,sid){entryCtx={date,siteId:sid}; db.settings.lastSite=sid; saveDB(); go('entry');}
+function delDay(date,sid){
+  if(!confirm(`${ddmm(date)} ${siteName(sid)} 기록을 삭제할까요?`))return;
+  db.entries=db.entries.filter(e=>!(e.date===date&&e.siteId===sid)); saveDB(); render(); toast('삭제됨');
+}
+
+/* ======================================================= SETTLE */
+let settleSite=null;
+function siteAgg(sid){
+  const es=db.entries.filter(e=>e.siteId===sid);
+  const gross=es.reduce((a,e)=>a+e.rate,0);
+  const paid=db.payments.filter(p=>p.siteId===sid).reduce((a,p)=>a+p.amount,0);
+  return {gross,paid,due:gross-paid,days:new Set(es.map(e=>e.date)).size,cnt:es.length};
+}
+function viewSettle(){
+  if(!db.sites.length) return `<div class="card"><div class="empty"><b>현장이 없어요</b>설정에서 현장을 추가하세요.</div></div>`;
+  const cards=db.sites.map(s=>{
+    const a=siteAgg(s.id);
+    return `<div class="sitecard">
+      <div class="sn">${esc(s.name)} <span class="go" onclick="openSettle('${s.id}')">자세히 ›</span></div>
+      <div class="ssum">
+        <div class="b"><div class="k">총 인건비</div><div class="v">${fmt(a.gross)}</div></div>
+        <div class="b good"><div class="k">기지급</div><div class="v">${fmt(a.paid)}</div></div>
+        <div class="b bad"><div class="k">미지급</div><div class="v">${fmt(a.due)}</div></div>
+      </div></div>`;
+  }).join('');
+  return `<div class="muted" style="padding:0 2px 10px">현장을 누르면 인부별 내역·지급 기록을 볼 수 있어요. 금액은 모두 부가세 별도, 공제 전 총액 기준.</div>${cards}`;
+}
+function openSettle(sid){settleSite=sid; render();}
+function closeSettle(){settleSite=null; render();}
+function viewSettleDetail(){
+  const sid=settleSite, a=siteAgg(sid);
+  // per worker
+  const byW={};
+  db.entries.filter(e=>e.siteId===sid).forEach(e=>{(byW[e.workerId]=byW[e.workerId]||[]).push(e);});
+  let rows=Object.keys(byW).map(wid=>{
+    const w=worker(wid); const arr=byW[wid];
+    const g=arr.reduce((x,e)=>x+e.rate,0); const ded=w.deduct?g*0.033:0;
+    return `<tr><td class="l">${esc(w.name)}${w.deduct?' <span class="pill">3.3%</span>':''}</td><td>${arr.length}</td><td>${fmt(g)}</td><td>${ded?'-'+fmt(ded):'-'}</td><td>${fmt(g-ded)}</td></tr>`;
+  }).join('');
+  const totDed=Object.keys(byW).reduce((x,wid)=>{const w=worker(wid);const g=byW[wid].reduce((y,e)=>y+e.rate,0);return x+(w.deduct?g*0.033:0);},0);
+  const pays=db.payments.filter(p=>p.siteId===sid).sort((x,y)=>x.date<y.date?1:-1);
+  const payHtml=pays.length?pays.map(p=>`<div class="payrow"><div>${ddmm(p.date)} · ${esc(p.memo||'지급')}</div><div style="display:flex;gap:10px;align-items:center"><b>${won(p.amount)}</b><span class="x" onclick="delPay('${p.id}')">✕</span></div></div>`).join(''):'<div class="muted" style="padding:8px 2px">지급 기록 없음</div>';
+  return `
+  <button class="topback noprint" onclick="closeSettle()">‹ 현장 목록</button>
+  <div class="card">
+    <h2>${esc(siteName(sid))} 정산 요약</h2>
+    <div class="ssum">
+      <div class="b"><div class="k">총 인건비</div><div class="v">${fmt(a.gross)}</div></div>
+      <div class="b good"><div class="k">기지급</div><div class="v">${fmt(a.paid)}</div></div>
+      <div class="b bad"><div class="k">미지급 잔액</div><div class="v">${fmt(a.due)}</div></div>
+    </div>
+    <div class="muted" style="margin-top:8px">총 ${a.days}일 · 연인원 ${a.cnt}명${totDed?` · 3.3% 공제 합계 ${won(totDed)}`:''}</div>
+  </div>
+  <div class="card">
+    <h2>인부별 내역</h2>
+    <table class="brk">
+      <tr><th class="l">인부</th><th>일수</th><th>총액</th><th>공제</th><th>실지급</th></tr>
+      ${rows||'<tr><td colspan="5" class="muted" style="text-align:center;padding:14px">기록 없음</td></tr>'}
+      <tr class="tot"><td class="l">합계</td><td></td><td>${fmt(a.gross)}</td><td>${totDed?'-'+fmt(totDed):'-'}</td><td>${fmt(a.gross-totDed)}</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>지급 기록 <button class="addbtn" style="float:right" onclick="addPay('${sid}')">+ 지급 추가</button></h2>
+    <div class="paylist">${payHtml}</div>
+  </div>
+  <button class="btn sec noprint" onclick="printSite('${sid}')">이 현장 보고서 인쇄 / PDF 저장</button>`;
+}
+function addPay(sid){
+  const v=prompt('지급한 금액을 입력하세요 (원)','');
+  if(v===null)return; const amt=parseInt(String(v).replace(/[^0-9]/g,''))||0;
+  if(amt<=0){toast('금액을 확인하세요');return;}
+  const memo=prompt('메모 (예: 1차 지급, 계좌이체)','지급')||'지급';
+  db.payments.push({id:uid(),siteId:sid,date:today(),amount:amt,memo}); saveDB(); render(); toast('지급 기록 추가됨');
+}
+function delPay(id){ if(!confirm('이 지급 기록을 삭제할까요?'))return; db.payments=db.payments.filter(p=>p.id!==id); saveDB(); render(); }
+function printSite(sid){ render(); setTimeout(()=>window.print(),100); }
+
+/* ======================================================= SETUP */
+function viewSetup(){
+  const wlist=db.workers.map(w=>`
+    <div class="mgrow">
+      <input class="inp" style="flex:1.4;padding:9px" value="${esc(w.name)}" onchange="updW('${w.id}','name',this.value)">
+      <input class="inp" style="width:96px;flex:0 0 96px;text-align:right;padding:9px" type="number" inputmode="numeric" value="${w.rate}" onchange="updW('${w.id}','rate',this.value)">
+      <span class="chiptog ${w.deduct?'on':''}" onclick="updW('${w.id}','deduct',${!w.deduct})">3.3%</span>
+      <span class="ic" onclick="delW('${w.id}')">✕</span>
+    </div>`).join('');
+  const slist=db.sites.map(s=>`
+    <div class="mgrow">
+      <input class="inp" style="flex:1;padding:9px" value="${esc(s.name)}" onchange="updS('${s.id}',this.value)">
+      <span class="ic" onclick="delS('${s.id}')">✕</span>
+    </div>`).join('');
+  return `
+  <div class="card">
+    <h2>인부 관리 <button class="addbtn" style="float:right" onclick="addW()">+ 인부 추가</button></h2>
+    <div class="muted" style="margin-bottom:6px">이름 · 기본 단가(하루) · 3.3% 공제 여부</div>
+    ${wlist||'<div class="muted">등록된 인부 없음</div>'}
+  </div>
+  <div class="card">
+    <h2>현장 관리 <button class="addbtn" style="float:right" onclick="addS()">+ 현장 추가</button></h2>
+    ${slist||'<div class="muted">등록된 현장 없음</div>'}
+  </div>
+  <div class="card">
+    <h2>보고서 · 백업</h2>
+    <button class="btn sec" onclick="exportExcel()">엑셀로 내보내기 (전체 내역 + 정산요약)</button>
+    <div style="height:8px"></div>
+    <div class="row2">
+      <button class="btn gray" onclick="backup()">백업 저장</button>
+      <button class="btn gray" onclick="document.getElementById('imp').click()">백업 복원</button>
+    </div>
+    <input type="file" id="imp" accept="application/json" style="display:none" onchange="restore(this.files[0])">
+    <div class="muted" style="margin-top:10px;line-height:1.5">데이터는 이 기기(브라우저)에 저장돼요. 폰을 바꾸거나 캐시를 지우면 사라지니, 가끔 <b>백업 저장</b>으로 파일을 보관하세요.</div>
+    <hr class="sep">
+    <button class="btn danger" onclick="wipe()">전체 데이터 삭제</button>
+  </div>
+  <div class="muted" style="text-align:center;padding:6px 0 2px">v2 · 인건비 정산</div>`;
+}
+function addW(){db.workers.push({id:uid(),name:'새 인부',rate:280000,deduct:false}); saveDB(); render();}
+function updW(id,k,v){const w=db.workers.find(x=>x.id===id);if(!w)return; if(k==='rate')v=parseInt(String(v).replace(/[^0-9]/g,''))||0; w[k]=v; saveDB(); if(k==='deduct')render(); refreshHeader();}
+function delW(id){const w=worker(id); const used=db.entries.some(e=>e.workerId===id); if(used){if(!confirm(`${w.name} 인부는 기록이 있어요. 삭제해도 과거 기록 금액은 남습니다. 삭제할까요?`))return;} else if(!confirm(`${w.name} 삭제할까요?`))return; db.workers=db.workers.filter(x=>x.id!==id); saveDB(); render();}
+function addS(){db.sites.push({id:uid(),name:'새 현장'}); saveDB(); render();}
+function updS(id,v){const s=db.sites.find(x=>x.id===id);if(s){s.name=v;saveDB();}}
+function delS(id){const used=db.entries.some(e=>e.siteId===id)||db.payments.some(p=>p.siteId===id); if(used){if(!confirm('이 현장은 기록/지급이 있어요. 삭제할까요? (기록도 함께 사라집니다)'))return; db.entries=db.entries.filter(e=>e.siteId!==id); db.payments=db.payments.filter(p=>p.siteId!==id);} else if(!confirm('이 현장을 삭제할까요?'))return; db.sites=db.sites.filter(x=>x.id!==id); saveDB(); render();}
+
+/* ---------- export / backup ---------- */
+function exportExcel(){
+  const detail=[['날짜','요일','현장','인부','단가(총액)','공제3.3%','실지급']];
+  db.entries.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(e=>{
+    const w=worker(e.workerId); const ded=w.deduct?Math.round(e.rate*0.033):0;
+    detail.push([e.date,dow(e.date),siteName(e.siteId),w.name,e.rate,ded,e.rate-ded]);
+  });
+  const sum=[['현장','총 인건비','기지급','미지급 잔액','일수','연인원']];
+  db.sites.forEach(s=>{const a=siteAgg(s.id); sum.push([s.name,a.gross,a.paid,a.due,a.days,a.cnt]);});
+  const pay=[['날짜','현장','금액','메모']];
+  db.payments.slice().sort((a,b)=>a.date<b.date?-1:1).forEach(p=>pay.push([p.date,siteName(p.siteId),p.amount,p.memo||'']));
+  if(window.XLSX){
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sum),'정산요약');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(detail),'일별내역');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(pay),'지급기록');
+    XLSX.writeFile(wb,`인건비_정산_${today()}.xlsx`);
+    toast('엑셀 저장됨');
+  } else {
+    const csv='﻿'+detail.map(r=>r.join(',')).join('\n');
+    dl(new Blob([csv],{type:'text/csv'}),`인건비_내역_${today()}.csv`); toast('CSV 저장됨');
+  }
+}
+function backup(){ dl(new Blob([JSON.stringify(db)],{type:'application/json'}),`인건비_백업_${today()}.json`); toast('백업 저장됨'); }
+function restore(file){ if(!file)return; const r=new FileReader(); r.onload=()=>{try{const d=JSON.parse(r.result); if(!d.sites)throw 0; db=d; saveDB(); render(); toast('복원 완료');}catch(e){alert('백업 파일이 올바르지 않아요.');}}; r.readAsText(file); }
+function wipe(){ if(!confirm('정말 모든 데이터를 삭제할까요? 되돌릴 수 없어요.'))return; if(!confirm('마지막 확인 — 전체 삭제하시겠어요?'))return; db=seed(); saveDB(); settleSite=null; toast('초기화됨'); go('entry'); }
+function dl(blob,name){const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
+
+/* ---------- after render ---------- */
+function afterRender(){ if(TAB==='entry') entryTotal(); }
+
+go('entry');
+</script>
+</body>
+</html>
